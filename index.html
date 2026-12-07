@@ -1,32 +1,317 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>RUSTGRADE — маркетплейс предметів та апгрейд</title>
-  <meta name="description" content="Маркетплейс предметів та апгрейд без реєстрації через Steam. Вхід за власним ключем доступу, внутрішня валюта, апгрейдер скінів.">
-  <meta name="theme-color" content="#020202">
-
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23cd412b'/%3E%3Cpath d='M13 3 6 13h5l-1 8 7-10h-5z' fill='%23fff'/%3E%3C/svg%3E">
-
+  <title>Unity Rust — проєкт закрито</title>
+  <meta name="theme-color" content="#05080e">
+  <meta name="description" content="Unity Rust — проєкт закрито. Сервер більше не запускається.">
+  <link rel="icon" type="image/png" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%23cd412b'/%3E%3Cpath d='M13 3 6 13h5l-1 8 7-10h-5z' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;900&display=swap">
-  <link rel="stylesheet" href="./assets/css/app.css">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================================
+       Unity Rust — custom redesign (NO template)
+       Dark cyber + neon + glitch aesthetic
+       ============================================================ */
+
+    :root {
+      --bg: #05080e;
+      --bg-secondary: #0a0f18;
+      --panel: rgba(13, 20, 33, 0.85);
+      --panel-solid: #0d1421;
+      --border: rgba(30, 150, 255, 0.18);
+      --cyan: #22d3ee;
+      --cyan-bright: #8df3ff;
+      --rust-orange: #f97316;
+      --rust-orange-soft: rgba(249, 115, 22, 0.28);
+      --white: #f8fafc;
+      --muted: #64748b;
+      --glitch-speed: 0.03s;
+    }
+
+    * {
+      margin: 0; padding: 0; box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow-x: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--white);
+    }
+
+    /* ---- CYBER BACKGROUND ---- */
+    #bg-canvas {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      z-index: 0;
+    }
+
+    .noise-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%' height='100%' filter='url(%23noise)'/%3E%3C/svg%3E");
+      opacity: 0.03; z-index: 1000;
+    }
+
+    /* ---- PANELS ---- */
+    .panel {
+      position: relative; z-index: 2;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px; backdrop-filter: blur(12px);
+    }
+
+    .panel-solid {
+      background: var(--panel-solid); border: none;
+    }
+
+    /* ---- GRID ---- */
+    .grid-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 1;
+      background: 
+        linear-gradient(rgba(30,150,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(30,150,255,0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      opacity: 0.4;
+    }
+
+    /* ---- TYPO ---- */
+    .font-orbitron { font-family: 'Orbitron', monospace; }
+    .font-inter { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+    .font-rajdhani { font-family: 'Rajdhani', system-ui, -apple-serif; }
+
+    .text-cyan { color: var(--cyan); }
+    .text-orange { color: var(--rust-orange); }
+    .text-muted { color: var(--muted); }
+
+    .bg-cyan { background: var(--cyan); color: var(--bg); }
+    .bg-orange { background: var(--rust-orange); color: var(--bg); }
+
+    /* ---- BUTTONS ---- */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 20px; border-radius: 8px;
+      font-family: 'Orbitron', monospace; font-size: 0.85rem;
+      font-weight: 700; border: none; cursor: pointer;
+      transition: all 0.2s ease; white-space: nowrap;
+    }
+    .btn-primary { background: var(--cyan); color: var(--bg); }
+    .btn-primary:hover { background: var(--cyan-bright); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(34,211,238,0.25); }
+    .btn-orange { background: var(--rust-orange); color: var(--bg); }
+    .btn-orange:hover { background: #ea580c; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(249,115,22,0.25); }
+    .btn-ghost { background: transparent; color: var(--white); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    /* ---- GLITCH EFFECT ---- */
+    .glitch { position: relative; }
+    .glitch::before, .glitch::after {
+      content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      opacity: 0.8;
+    }
+    .glitch::before { -webkit-clip-path: inset(50%); clip-path: inset(50%); animation: glitch-anim-before var(--glitch-speed) infinite alternate; }
+    .glitch::after { -webkit-clip-path: inset(50%); clip-path: inset(50%); animation: glitch-anim-after var(--glitch-speed) infinite alternate; }
+    @keyframes glitch-anim-before { 0% { left: 0; top: 0; } 100% { left: -0.25em; top: -0.1em; } }
+    @keyframes glitch-anim-after { 0% { left: 0; top: 0; } 100% { left: 0.25em; top: 0.1em; } }
+
+    /* ---- PARTICLES ---- */
+    .particle { position: fixed; width: 4px; height: 4px; background: var(--cyan); border-radius: 50%; pointer-events: none; animation: float-particle 8s infinite; }
+    @keyframes float-particle { 0% { transform: translateY(100vh) scale(0.5); opacity: 0; } 10% { opacity: 0.6; } 90% { opacity: 0.6; } 100% { transform: translateY(-100px) scale(1); opacity: 0; } }
+
+    /* ---- SCROLLBAR ---- */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-secondary); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--cyan); }
+
+    /* ---- REDUCED MOTION ---- */
+    @media (prefers-reduced-motion: reduce) {
+      .noise-overlay, .particle { animation: none; opacity: 0; }
+    }
+
+    /* ---- UTILITIES (standalone, no Tailwind) ---- */
+    .center { text-align: center; }
+    .text-center { text-align: center; }
+    .text-xs { font-size: 0.75rem; }
+    .text-sm { font-size: 0.875rem; }
+    .text-base { font-size: 1rem; }
+    .text-lg { font-size: 1.125rem; }
+    .text-3xl { font-size: 1.875rem; line-height: 1.2; }
+    .text-4xl { font-size: 2.25rem; line-height: 1.15; }
+    .uppercase { text-transform: uppercase; }
+    .tracking-widest { letter-spacing: 0.12em; }
+    .tracking-tight { letter-spacing: -0.02em; }
+    .font-bold { font-weight: 700; }
+    .font-medium { font-weight: 500; }
+    .leading-relaxed { line-height: 1.7; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-4 { margin-top: 1rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .max-w-3xl { max-width: 48rem; }
+    .max-w-4xl { max-width: 56rem; }
+    .grid-cols-1 { display: grid; grid-template-columns: 1fr; }
+    .grid-cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); }
+    .gap-4 { gap: 1rem; }
+    .col-span-1 { grid-column: span 1; }
+    .underline { text-decoration: underline; }
+    .underline-offset-2 { text-underline-offset: 2px; }
+    .hover\:text-cyan:hover { color: var(--cyan); }
+    @media (min-width: 768px) {
+      .md\:grid-cols-2 { display: grid; grid-template-columns: repeat(2, 1fr); }
+      .md\:grid-cols-3 { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .md\:text-5xl { font-size: 3rem; }
+    }
+
+    /* ---- SHUTDOWN NOTICE ---- */
+    .shutdown-banner {
+      position: relative; z-index: 1001;
+      background: linear-gradient(90deg, #7f1d1d, #b91c1c 50%, #7f1d1d);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+      color: #fff; text-align: center;
+      padding: 14px 18px; font-size: 0.95rem; line-height: 1.5;
+      box-shadow: 0 10px 34px rgba(185, 28, 28, 0.35);
+    }
+    .shutdown-banner .tag {
+      display: inline-block; margin-right: 8px; padding: 3px 9px;
+      border-radius: 999px; background: rgba(0, 0, 0, 0.35);
+      font-family: 'Orbitron', monospace; font-size: 0.7rem;
+      font-weight: 700; letter-spacing: 0.12em; vertical-align: middle;
+    }
+    .shutdown-banner b { font-family: 'Orbitron', monospace; letter-spacing: 0.06em; }
+    .shutdown-banner .sub { display: block; margin-top: 4px; font-size: 0.82rem; opacity: 0.85; }
+    .bg-red { background: #b91c1c; color: #fff; }
+    .btn[disabled] { opacity: 0.55; cursor: not-allowed; transform: none !important; box-shadow: none !important; }
+  </style>
 </head>
 <body>
-  <div id="app"></div>
-  <noscript>
-    <p style="padding:24px;font-family:sans-serif">Для роботи сайту потрібен JavaScript.</p>
-  </noscript>
-  <!-- Скрипти звичайні (без ES-модулів), щоб сайт працював і з file:// -->
-  <script src="./assets/data/catalog.js"></script>
-  <script src="./assets/js/data.js"></script>
-  <script src="./assets/js/icons.js"></script>
-  <script src="./assets/js/store.js"></script>
-  <script src="./assets/js/ui.js"></script>
-  <script src="./assets/js/board.js"></script>
-  <script src="./assets/js/wheel.js"></script>
-  <script src="./assets/js/app.js"></script>
+  <!-- Shutdown notice -->
+  <div class="shutdown-banner" role="alert">
+    <span class="tag">ЗАКРИТО</span>
+    <b>UNITY RUST</b> — проєкт закрито. Сервер більше не запускається.
+    <span class="sub">Сайт, статистика та магазин недоступні. Дякуємо всім, хто грав і підтримував проєкт.</span>
+  </div>
+
+  <!-- Glitch title -->
+  <h1 class="glitch font-orbitron text-cyan" style="position: relative; z-index: 3; text-align: center; font-size: 3rem; margin: 2rem 0;" data-text="Unity Rust">Unity Rust</h1>
+
+  <!-- Noise overlay -->
+  <div class="noise-overlay"></div>
+
+  <!-- Canvas background -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Grid overlay -->
+  <div class="grid-overlay"></div>
+
+  <!-- Particles -->
+  <div id="particles"></div>
+
+  <!-- Main content -->
+  <main style="position: relative; z-index: 3; min-height: 100vh; padding: 2rem;">
+    
+    <!-- Header -->
+    <header class="panel panel-solid text-center py-8 mb-6">
+      <div class="max-w-4xl mx-auto">
+        <p class="text-xs uppercase tracking-widest text-muted mb-2">UNITY RUST</p>
+        <h2 class="font-orbitron text-4xl md:text-5xl font-bold tracking-tight mb-2">RUST x2 • 2x SPEED • VIP FPS</h2>
+        <p class="text-base text-muted">Проєкт закрито · сервер більше не запускається</p>
+      </div>
+    </header>
+
+    <!-- Stats grid -->
+    <section class="panel grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div class="col-span-1 md:col-span-1">
+        <div class="p-6">
+          <p class="text-sm uppercase tracking-widest text-muted mb-2">Онлайн</p>
+          <p id="online-count" class="font-orbitron text-3xl font-bold text-cyan">---</p>
+          <p class="text-sm text-muted mt-1">за 5 хв</p>
+        </div>
+      </div>
+      <div class="col-span-1 md:col-span-1">
+        <div class="p-6">
+          <p class="text-sm uppercase tracking-widest text-muted mb-2">Пік</p>
+          <p id="peak-count" class="font-orbitron text-3xl font-bold text-orange">---</p>
+          <p class="text-sm text-muted mt-1">зараз</p>
+        </div>
+      </div>
+      <div class="col-span-1 md:col-span-1">
+        <div class="p-6">
+          <p class="text-sm uppercase tracking-widest text-muted mb-2">Вайп</p>
+          <p id="wipe-countdown" class="font-orbitron text-3xl font-bold text-orange">---</p>
+          <p class="text-sm text-muted mt-1">до вайпу</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Server info -->
+    <section class="panel grid-cols-2 md:grid-cols-3 gap-4 mb-6">
+      <div>
+        <div class="p-5">
+          <p class="text-xs uppercase tracking-widest text-muted mb-2">Карта</p>
+          <p id="map-name" class="font-orbitron text-lg font-medium">Procedural Map</p>
+        </div>
+        <div class="p-2 bg-orange text-xs center">PvP</div>
+      </div>
+      <div>
+        <div class="p-5">
+          <p class="text-xs uppercase tracking-widest text-muted mb-2">Режим</p>
+          <p id="mode-name" class="font-orbitron text-lg font-medium">x2 Loot · x2 Stack</p>
+        </div>
+        <div class="p-2 bg-orange text-xs center">RUST</div>
+      </div>
+      <div>
+        <div class="p-5">
+          <p class="text-xs uppercase tracking-widest text-muted mb-2">Аптайм</p>
+          <p id="uptime-val" class="font-orbitron text-lg font-medium">---</p>
+        </div>
+        <div class="p-2 bg-red text-xs center">closed</div>
+      </div>
+    </section>
+
+    <!-- Controls -->
+    <section class="panel panel-solid text-center py-8">
+      <div class="max-w-3xl mx-auto">
+        <button class="btn btn-primary font-orbitron mb-4" id="connect-btn" disabled>Сервер закрито</button>
+        <button class="btn btn-ghost font-orbitron mb-4" id="refresh-btn">Оновити</button>
+        <p class="text-sm text-muted mt-4">Проєкт більше не працює. Дякуємо за підтримку.</p>
+      </div>
+    </section>
+
+    <!-- News / Rules -->
+    <section class="panel grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+      <div>
+        <div class="p-5">
+          <p class="text-xs uppercase tracking-widest text-muted mb-3">НОВИНИ</p>
+          <p id="news-text" class="text-base leading-relaxed">Проєкт Unity Rust закрито. Сервер більше не запускається. Дякуємо всім, хто грав і підтримував проєкт.</p>
+        </div>
+      </div>
+      <div>
+        <div class="p-5">
+          <p class="text-xs uppercase tracking-widest text-muted mb-3">ПРАВИЛА</p>
+          <p id="rules-text" class="text-base leading-relaxed">Проєкт завершено. Правила більше не діють, сервер не запускається.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="panel panel-solid text-center py-6 text-sm text-muted">
+      <p>Unity Rust • 2026 • <a href="#" class="underline underline-offset-2 hover:text-cyan">Discord</a> • <a href="#" class="underline underline-offset-2 hover:text-cyan">Сайт</a></p>
+    </footer>
+
+  </main>
+
+  <script src="./assets/js/closed.js"></script>
 </body>
 </html>
