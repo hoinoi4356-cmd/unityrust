@@ -10,6 +10,8 @@ async function refresh() {
   el('errors').textContent=d.errors24h;
   el('blocked').textContent=d.blocked24h;
   el('uptime').textContent=Math.floor(d.uptimeSeconds/60)+' хв';
+  const securityRes=await fetch('/admin/api/security',{cache:'no-store'});
+  if(securityRes.ok){const security=await securityRes.json();const target=el('security');target.replaceChildren();for(const check of security.checks){const line=document.createElement('p');line.textContent=check.status.toUpperCase()+' — '+check.title+': '+check.detail;target.appendChild(line);}}
   const tbody=el('events'); tbody.replaceChildren();
   for(const entry of d.events) {
     const tr=document.createElement('tr');
