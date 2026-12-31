@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unity Rust | Admin</title><style>
+:root{color-scheme:dark;font:15px system-ui,Arial;background:#080e17;color:#eaf1fb}
+*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh;background:radial-gradient(circle at 90% 0%,#152842,transparent 55%),#080e17}
+main{max-width:1180px;margin:auto}h1{font-size:28px;letter-spacing:.08em}p{color:#92a4bc}
+section{background:#121c2c;border:1px solid #293953;border-radius:16px;padding:22px;margin-top:18px}
+input,button{padding:12px;border-radius:8px;font:inherit}input{background:#0b1524;color:white;border:1px solid #32425b;width:min(360px,100%)}button{background:#a8e46f;color:#17220d;border:0;font-weight:700;cursor:pointer}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}.stat{padding:20px;border:1px solid #2c3f56;border-radius:12px;background:#172439}
+.stat strong{display:block;font-size:30px;margin-top:7px}.muted{color:#92a4bc;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #2c3a50;word-break:break-word}
+.wrap{overflow-x:auto}#error{color:#ff9797}#dashboard[hidden],#login[hidden]{display:none}
+</style></head><body><main>
+<header><div><h1>UNITY RUST <span style="color:#a8e46f">ADMIN</span></h1><p>Моніторинг і журнал HTTP-запитів</p></div><button id="logout" hidden>Вийти</button></header>
+<section id="login"><h2>Вхід адміністратора</h2><form id="loginForm"><input type="password" id="password" required autocomplete="current-password" placeholder="Пароль адміністратора"><button type="submit">Увійти</button></form><p id="error" role="status"></p></section>
+<div id="dashboard" hidden><section><div class="grid">
+<div class="stat"><span class="muted">Запити (ост. 24 годинні інтервали)</span><strong id="requests">—</strong></div>
+<div class="stat"><span class="muted">Помилки 5xx</span><strong id="errors">—</strong></div>
+<div class="stat"><span class="muted">Відхилені 401/403/429</span><strong id="blocked">—</strong></div>
+<div class="stat"><span class="muted">Час роботи</span><strong id="uptime">—</strong></div>
+</div><p class="muted">Логи — останні 300 запитів; лічильники — поточна і попередні 23 години. Усі дані скидаються після перезапуску Render.</p></section>
+<section><h2>Live Logs</h2><div class="wrap"><table><thead><tr><th>Час</th><th>Метод</th><th>Шлях</th><th>Код</th><th>мс</th></tr></thead><tbody id="events"></tbody></table></div></section><section><h2>Security Center</h2><p>Перевірки конфігурації, не автоматичний пентест.</p><div id="security"></div><h3>Події авторизації</h3><div id="authEvents"></div></section></div>
+</main><script src="/admin/app.js" defer></script></body></html>

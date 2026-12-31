@@ -27,6 +27,7 @@ const http = require('http');
 const fs   = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const adminMonitor = require('./admin-monitor')();
 
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
@@ -447,6 +448,11 @@ const server = http.createServer(function (req, res) {
   }
 
   const pathname = url.pathname;
+  if (pathname.startsWith('/admin')) {
+    if (adminMonitor.handle(req, res, url)) return;
+  }
+  const requestStarted = Date.now();
+  res.once('finish', function () { adminMonitor.record(req, res.statusCode, Date.now() - requestStarted, pathname); });
 
   /* --- rate limit: спершу дешева перевірка, потім усе інше --- */
   if (pathname === '/api/report') {
