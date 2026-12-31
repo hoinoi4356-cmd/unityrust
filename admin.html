@@ -15,10 +15,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 <header><div><h1>UNITY RUST <span style="color:#a8e46f">ADMIN</span></h1><p>Моніторинг і журнал HTTP-запитів</p></div><button id="logout" hidden>Вийти</button></header>
 <section id="login"><h2>Вхід адміністратора</h2><form id="loginForm"><input type="password" id="password" required autocomplete="current-password" placeholder="Пароль адміністратора"><button type="submit">Увійти</button></form><p id="error" role="status"></p></section>
 <div id="dashboard" hidden><section><div class="grid">
-<div class="stat"><span class="muted">Запити за 24 год</span><strong id="requests">—</strong></div>
+<div class="stat"><span class="muted">Запити (ост. 24 годинні інтервали)</span><strong id="requests">—</strong></div>
 <div class="stat"><span class="muted">Помилки 5xx</span><strong id="errors">—</strong></div>
 <div class="stat"><span class="muted">Відхилені 401/403/429</span><strong id="blocked">—</strong></div>
 <div class="stat"><span class="muted">Час роботи</span><strong id="uptime">—</strong></div>
-</div><p class="muted">Тільки останні 300 запитів у пам'яті. Статистика обнуляється після перезапуску Render.</p></section>
-<section><h2>Live Logs</h2><div class="wrap"><table><thead><tr><th>Час</th><th>Метод</th><th>Шлях</th><th>Код</th><th>мс</th></tr></thead><tbody id="events"></tbody></table></div></section><section><h2>Security Center</h2><p>Перевірки конфігурації, не автоматичний пентест.</p><div id="security"></div></section></div>
+</div><p class="muted">Логи — останні 300 запитів; лічильники — поточна і попередні 23 години. Усі дані скидаються після перезапуску Render.</p></section>
+<section><h2>Live Logs</h2><div class="wrap"><table><thead><tr><th>Час</th><th>Метод</th><th>Шлях</th><th>Код</th><th>мс</th></tr></thead><tbody id="events"></tbody></table></div></section><section><h2>Security Center</h2><p>Перевірки конфігурації, не автоматичний пентест.</p><div id="security"></div><h3>Події авторизації</h3><div id="authEvents"></div></section></div>
 </main><script src="/admin/app.js" defer></script></body></html>
