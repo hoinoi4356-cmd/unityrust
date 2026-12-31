@@ -6,6 +6,14 @@ function setupAdmin(server, options) {
   const sessions = new Map();
   const attempts = new Map();
   const started = Date.now();
+  const hourly = new Map();
+  const secure = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+  const maxSessions = 100;
+  const securityEvents = [];
+  function audit(type) {
+    securityEvents.unshift({ at: Date.now(), type });
+    if (securityEvents.length > 100) securityEvents.length = 100;
+  }
   const maxEvents = 300;
   const password = process.env.ADMIN_PASSWORD || '';
   const sessionSecret = process.env.ADMIN_SESSION_SECRET || '';
@@ -13,9 +21,16 @@ function setupAdmin(server, options) {
   if (!active) console.warn('[admin] Disabled: set ADMIN_PASSWORD (16+ characters) and ADMIN_SESSION_SECRET (32+ characters) in Render Environment.');
 
   function record(req, status, ms, route) {
-    const path = route || '/';
-    if (path.startsWith('/admin')) return;
-    events.unshift({ at: Date.now(), method: req.method, path: path.slice(0, 160), status, ms: Math.round(ms) });
+    if (!active || route === '/healthz' || route.startsWith('/admin')) return;
+    const known = ['/', '/index.html', '/api/board', '/api/report'];
+    const path = known.includes(route) ? route : route.startsWith('/assets/') ? '/assets/*' : '(other)';
+    const at = Date.now(), hour = Math.floor(at / 3600000);
+    const bucket = hourly.get(hour) || { requests: 0, errors: 0, blocked: 0 };
+    bucket.requests++;
+    if (status >= 500) bucket.errors++;
+    if ([401,403,429].includes(status)) bucket.blocked++;
+    hourly.set(hour, bucket);
+    events.unshift({ at, method: req.method, path, status, ms: Math.round(ms) });
     if (events.length > maxEvents) events.length = maxEvents;
   }
   function json(res, code, body, headers = {}) {
@@ -41,7 +56,7 @@ function setupAdmin(server, options) {
   }
   function csrf(req, session) {
     const value = req.headers['x-csrf-token'];
-    return typeof value === 'string' && value.length === session.csrf.length &&
+    return typeof value === 'string' && /^[a-f0-9]{48}$/.test(value) &&
       crypto.timingSafeEqual(Buffer.from(value), Buffer.from(session.csrf));
   }
   function sameOrigin(req) {
@@ -49,16 +64,22 @@ function setupAdmin(server, options) {
     const origin = req.headers.origin;
     if (!origin) return true;
     try {
-      const expected = process.env.ADMIN_ORIGIN || (process.env.RENDER_EXTERNAL_URL || ('http://' + req.headers.host));
+      const expected = process.env.ADMIN_ORIGIN || (process.env.RENDER_EXTERNAL_URL || ((secure ? 'https://' : 'http://') + req.headers.host));
       return new URL(origin).origin === new URL(expected).origin;
     } catch { return false; }
   }
   function cookieClear(res) {
-    res.setHeader('Set-Cookie', 'unity_admin=; HttpOnly; Secure; SameSite=Strict; Path=/admin; Max-Age=0');
+    res.setHeader('Set-Cookie', 'unity_admin=; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=0' + (secure ? '; Secure' : ''));
   }
   function handle(req, res, url) {
     if (!url.pathname.startsWith('/admin')) return false;
-    if (!active) { json(res, 503, { ok: false, error: 'Admin not configured' }); return true; }
+    if (!active) { 
+      if (url.pathname === '/admin' && req.method === 'GET') {
+        res.writeHead(503, {'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
+        res.end('Admin panel is installed but disabled. The owner must configure ADMIN_PASSWORD and ADMIN_SESSION_SECRET in Render.');
+      } else json(res, 503, { ok: false, error: 'Admin not configured' });
+      return true;
+    }
     const p = url.pathname;
     if (p === '/admin/app.js' && req.method === 'GET') {
       const script = require('fs').readFileSync(require('path').join(__dirname, 'admin-app.js'));
@@ -76,34 +97,42 @@ function setupAdmin(server, options) {
       res.end(html); return true;
     }
     const client = String(req.socket.remoteAddress || 'unknown');
-    const forwarded = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
-    const ipKey = crypto.createHash('sha256').update(forwarded || client).digest('hex');
+    // Do not trust arbitrary forwarded addresses for administrator authentication.
+    const ipKey = crypto.createHmac('sha256', sessionSecret).update(client).digest('hex');
     if (p === '/admin/api/login' && req.method === 'POST') {
-      if (!sameOrigin(req)) { deny(res); return true; }
+      if (!sameOrigin(req)) { audit('cross-origin login rejected'); deny(res); return true; }
+      if (!/^application\/json(?:;|$)/i.test(String(req.headers['content-type'] || ''))) { req.resume(); json(res, 415, {ok:false,error:'Expected JSON'}); return true; }
       const a = attempts.get(ipKey) || { count: 0, after: Date.now() + 15 * 60 * 1000 };
       if (a.after < Date.now()) { a.count = 0; a.after = Date.now() + 15 * 60 * 1000; }
-      if (a.count >= 8) { json(res, 429, { ok: false, error: 'Too many attempts' }); return true; }
+      if (a.count >= 8) { audit('login rate limited'); req.resume(); json(res, 429, { ok: false, error: 'Too many attempts' }); return true; }
+      if (attempts.size >= 10000 && !attempts.has(ipKey)) { req.resume(); json(res,429,{ok:false,error:'Try again later'}); return true; }
+      a.count++;
       attempts.set(ipKey, a);
-      let body = '', tooBig = false;
+      let size = 0, tooBig = false;
+      const chunks = [];
+      req.on('error', () => {});
       req.on('data', chunk => {
-        body += chunk;
-        if (body.length > 1024) { tooBig = true; req.destroy(); }
+        if (tooBig) return;
+        size += chunk.length;
+        if (size > 1024) { tooBig = true; json(res,413,{ok:false,error:'Body too large'}); req.resume(); return; }
+        chunks.push(chunk);
       });
       req.on('end', () => {
         if (tooBig) return;
         let supplied = '';
-        try { supplied = JSON.parse(body).password; } catch {}
+        try { supplied = JSON.parse(Buffer.concat(chunks).toString('utf8')).password; } catch {}
         supplied = typeof supplied === 'string' ? supplied : '';
         const candidate = crypto.createHash('sha256').update(supplied).digest();
         const expected = crypto.createHash('sha256').update(password).digest();
         if (!crypto.timingSafeEqual(candidate, expected)) {
-          a.count++; json(res, 401, { ok: false, error: 'Invalid credentials' }); return;
+          audit('failed admin login'); json(res, 401, { ok: false, error: 'Invalid credentials' }); return;
         }
         attempts.delete(ipKey);
         const token = crypto.randomBytes(32).toString('hex');
         const csrfToken = crypto.randomBytes(24).toString('hex');
         sessions.set(tokenHash(token), { exp: Date.now() + 8 * 60 * 60 * 1000, csrf: csrfToken });
-        const secure = process.env.NODE_ENV === 'production' || !!process.env.RENDER;
+        if (sessions.size > maxSessions) sessions.delete(sessions.keys().next().value);
+        audit('successful admin login');
         json(res, 200, { ok: true, csrf: csrfToken }, { 'Set-Cookie': 'unity_admin=' + token + '; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=28800' + (secure ? '; Secure' : '') });
       });
       return true;
@@ -111,14 +140,19 @@ function setupAdmin(server, options) {
     const user = auth(req);
     if (!user) { deny(res); return true; }
     if (p === '/admin/api/summary' && req.method === 'GET') {
-      const recent = events.filter(e => e.at > Date.now() - 24 * 60 * 60 * 1000);
+      const hour = Math.floor(Date.now()/3600000);
+      const totals = {requests:0,errors:0,blocked:0};
+      for (const [h,b] of hourly) {
+        if (h < hour - 23) { hourly.delete(h); continue; }
+        for (const k of Object.keys(totals)) totals[k] += b[k];
+      }
       json(res, 200, {
         ok: true, uptimeSeconds: Math.floor((Date.now() - started) / 1000),
-        captured: events.length, requests24h: recent.length,
-        errors24h: recent.filter(e => e.status >= 500).length,
-        blocked24h: recent.filter(e => e.status === 401 || e.status === 403 || e.status === 429).length,
-        events: events.slice(0, 100), csrf: user.session.csrf,
-        note: 'In-memory statistics only; reset after service restart. Paths omit query strings. No IP addresses, cookies, or request bodies are recorded.'
+        captured: events.length, requests24h: totals.requests,
+        errors24h: totals.errors,
+        blocked24h: totals.blocked,
+        events: events.slice(0, 300), securityEvents, csrf: user.session.csrf,
+        note: 'In-memory statistics only; reset after service restart. Only predefined route groups are recorded. Hourly request counts cover the current and preceding 23 hours. No IP addresses, cookies, or request bodies are recorded.'
       }); return true;
     }
     if (p === '/admin/api/security' && req.method === 'GET') {
@@ -136,6 +170,7 @@ function setupAdmin(server, options) {
     if (p === '/admin/api/logout' && req.method === 'POST') {
       if (!sameOrigin(req) || !csrf(req, user.session)) { deny(res); return true; }
       sessions.delete(user.key);
+      audit('admin logout');
       cookieClear(res);
       json(res, 200, { ok: true }); return true;
     }
@@ -143,6 +178,7 @@ function setupAdmin(server, options) {
   }
   setInterval(() => {
     const now = Date.now();
+    for (const h of hourly.keys()) if (h < Math.floor(now/3600000)-23) hourly.delete(h);
     for (const [k,v] of sessions) if (v.exp < now) sessions.delete(k);
     for (const [k,v] of attempts) if (v.after < now) attempts.delete(k);
   }, 60000).unref();
