@@ -60,6 +60,11 @@ function setupAdmin(server, options) {
     if (!url.pathname.startsWith('/admin')) return false;
     if (!active) { json(res, 503, { ok: false, error: 'Admin not configured' }); return true; }
     const p = url.pathname;
+    if (p === '/admin/app.js' && req.method === 'GET') {
+      const script = require('fs').readFileSync(require('path').join(__dirname, 'admin-app.js'));
+      res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': script.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' });
+      res.end(script); return true;
+    }
     if (p === '/admin' && req.method === 'GET') {
       const html = require('fs').readFileSync(require('path').join(__dirname, 'admin.html'));
       res.writeHead(200, {
