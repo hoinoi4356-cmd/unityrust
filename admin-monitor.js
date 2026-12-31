@@ -71,12 +71,13 @@ function setupAdmin(server, options) {
         'Content-Type': 'text/html; charset=utf-8', 'Content-Length': html.length,
         'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
         'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer',
-        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
       });
       res.end(html); return true;
     }
     const client = String(req.socket.remoteAddress || 'unknown');
-    const ipKey = crypto.createHash('sha256').update(client).digest('hex');
+    const forwarded = process.env.TRUST_PROXY === '1' ? String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() : '';
+    const ipKey = crypto.createHash('sha256').update(forwarded || client).digest('hex');
     if (p === '/admin/api/login' && req.method === 'POST') {
       if (!sameOrigin(req)) { deny(res); return true; }
       const a = attempts.get(ipKey) || { count: 0, after: Date.now() + 15 * 60 * 1000 };
@@ -119,6 +120,18 @@ function setupAdmin(server, options) {
         events: events.slice(0, 100), csrf: user.session.csrf,
         note: 'In-memory statistics only; reset after service restart. Paths omit query strings. No IP addresses, cookies, or request bodies are recorded.'
       }); return true;
+    }
+    if (p === '/admin/api/security' && req.method === 'GET') {
+      const checks = [
+        { id:'secrets', title:'Admin secrets configured', status:active?'pass':'fail', detail:'Password and session secret are configured.' },
+        { id:'https', title:'Production HTTPS cookie', status:(process.env.NODE_ENV==='production'||process.env.RENDER)?'pass':'review', detail:'Secure cookies are enabled only in production.' },
+        { id:'proxy', title:'Reverse proxy configuration', status:process.env.TRUST_PROXY==='1'?'review':'pass', detail:'Verify trusted proxy settings against the deployment.' },
+        { id:'retention', title:'Log retention', status:'review', detail:'Only 300 events in memory; no persistent audit history.' },
+        { id:'dependencies', title:'Dependency vulnerability audit', status:'unknown', detail:'Run npm audit in CI; this endpoint does not execute scans.' },
+        { id:'sql', title:'SQL injection', status:'not_applicable', detail:'The inspected leaderboard uses JSON storage, not SQL.' },
+        { id:'headers', title:'Public response headers', status:'review', detail:'Review CSP, HSTS and proxy configuration in production.' }
+      ];
+      json(res,200,{ok:true,checks,note:'Configuration checks only; not a penetration test or complete vulnerability scan.'});return true;
     }
     if (p === '/admin/api/logout' && req.method === 'POST') {
       if (!sameOrigin(req) || !csrf(req, user.session)) { deny(res); return true; }
