@@ -12,6 +12,10 @@ async function refresh() {
   el('uptime').textContent=Math.floor(d.uptimeSeconds/60)+' хв';
   const securityRes=await fetch('/admin/api/security',{cache:'no-store'});
   if(securityRes.ok){const security=await securityRes.json();const target=el('security');target.replaceChildren();for(const check of security.checks){const line=document.createElement('p');line.textContent=check.status.toUpperCase()+' — '+check.title+': '+check.detail;target.appendChild(line);}}
+  const audit=el('authEvents');audit.replaceChildren();
+  for (const entry of d.securityEvents || []) {
+    const line=document.createElement('p');line.textContent=new Date(entry.at).toLocaleString()+' — '+entry.type;audit.appendChild(line);
+  }
   const tbody=el('events'); tbody.replaceChildren();
   for(const entry of d.events) {
     const tr=document.createElement('tr');
@@ -30,8 +34,10 @@ el('loginForm').addEventListener('submit',async e=>{
   } catch {el('error').textContent='Помилка мережі';}
 });
 el('logout').addEventListener('click',async ()=>{
-  await fetch('/admin/api/logout',{method:'POST',headers:{'X-CSRF-Token':csrf}});
-  csrf='';state(false);
+  try {
+    const response=await fetch('/admin/api/logout',{method:'POST',headers:{'X-CSRF-Token':csrf}});
+    if(response.ok || response.status===401){csrf='';state(false);}
+  } catch { /* Retain login state on connection failure. */ }
 });
 refresh().catch(()=>state(false));
 setInterval(()=>{if(!el('dashboard').hidden)refresh().catch(()=>{});},5000);
